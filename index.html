@@ -611,7 +611,7 @@ addEventListener('hashchange',route);
 
 /* اللعب من الجوالات: الدخول بالرمز، الأدمن، والاتصال المشفّر */
 const ADMH='876aae34dcf0e5de7976db191b7dbca158f6c2a51daadada9fbcd7d65db37ba6',SITE='https://sayedabbas-ai.github.io/musabaqa/';
-const BROKERS=(()=>{try{const b=new URLSearchParams(location.search).get('broker');if(b&&/^ws:\/\/(localhost|127\.0\.0\.1):\d+(\/[\w/]*)?$/.test(b))return[b]}catch(e){}return['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt']})();
+const BROKERS=(()=>{try{const b=new URLSearchParams(location.search).get('broker');if(b&&/^ws:\/\/(localhost|127\.0\.0\.1):\d+(\/[\w/]*)?$/.test(b))return[b]}catch(e){}return['wss://mqtt.eclipseprojects.io:443/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt']})();
 const te=new TextEncoder(),td=new TextDecoder();
 const sha=async v=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode(v)))].map(x=>x.toString(16).padStart(2,'0')).join('');
 const rid=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(x=>B36[x%36]).join('');
@@ -789,7 +789,7 @@ R.st=()=>{view='st';document.body.classList.add('pl');V.innerHTML=`<div class="p
 if(typeof mqtt==='undefined'||!window.WebSocket){out.innerHTML='<p class="err">ما قدرت أحمّل أداة الاتصال.</p>';return}
 BROKERS.forEach(u=>{const name=u.replace(/^wss?:\/\//,'').split(/[:/]/)[0],row=document.createElement('p');row.className='lead';row.style.margin='0';row.textContent=name+': جاري الفحص…';out.appendChild(row);
 const t0=now(),topic='baitmusabaqa/selftest/'+rid(12),msg=rid(16);let done=false,c=null;const fin=(ok,txt)=>{if(done)return;done=true;row.textContent=name+': '+txt;row.style.color=ok?'var(--g)':'var(--a)';try{c&&c.end(true)}catch(e){}};
-try{c=mqtt.connect(u,{clientId:'bt'+rid(10),connectTimeout:9000,reconnectPeriod:0});c.on('connect',()=>c.subscribe(topic,()=>c.publish(topic,msg)));c.on('message',(t,m)=>{if(String(m)===msg)fin(true,`يشتغل (${now()-t0} ملي ثانية)`)});c.on('error',()=>fin(false,'ما اشتغل'));c.on('close',()=>setTimeout(()=>fin(false,'ما اشتغل'),300))}catch(e){fin(false,'ما اشتغل')}
+try{c=mqtt.connect(u,{clientId:'bt'+rid(10),connectTimeout:9000,reconnectPeriod:0});c.on('connect',()=>c.subscribe(topic,()=>c.publish(topic,msg)));c.on('message',(t,m)=>{if(String(m)===msg)fin(true,`يشتغل (${now()-t0} ملي ثانية)`)});c.on('error',e=>fin(false,'ما اشتغل'+(e&&e.message?` (${String(e.message).slice(0,60)})`:'')));c.on('close',()=>setTimeout(()=>fin(false,'ما اشتغل (انقطع الاتصال)'),300))}catch(e){fin(false,'ما اشتغل')}
 setTimeout(()=>fin(false,'ما رد خلال 12 ثانية'),12000)})};
 A.stGo=()=>{location.hash='selftest'};A.stBack=()=>{location.hash=''};
 
