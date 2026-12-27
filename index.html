@@ -606,7 +606,7 @@ else throw 0}catch(e){h+=`<p class="lead" style="margin:auto">${tx('هالكود
 V.innerHTML=h+'</div>'};
 A.pvShow=()=>{PV.show=!PV.show;R.pv()};
 A.pvNext=x=>{if(x==='1')PV.ok++;PV.i++;R.pv()};
-function route(){const t=PT();if(t){stopTimer();if(t!==PV.t){PV.t=t;PV.i=0;PV.show=false;PV.ok=0}view='pv';R.pv();return true}if(view==='pv'){document.body.classList.remove('pl');boot()}return false}
+function route(){if(location.hash==='#selftest'){stopTimer();R.st();return true}const t=PT();if(t){stopTimer();if(t!==PV.t){PV.t=t;PV.i=0;PV.show=false;PV.ok=0}view='pv';R.pv();return true}if(view==='pv'||view==='st'){document.body.classList.remove('pl');boot()}return false}
 addEventListener('hashchange',route);
 
 /* اللعب من الجوالات: الدخول بالرمز، الأدمن، والاتصال المشفّر */
@@ -677,7 +677,7 @@ return `<h3 class="sec-h">الإعدادات</h3><div class="pan set">
 <div class="pinrow"><span>رمز الدخول للاعبين</span><input id="pinv" class="kin pin" inputmode="numeric" maxlength="6" autocomplete="off" value="${esc(S.pin)}" aria-label="رمز الدخول للاعبين"><button class="btn sm" data-a="pinSave">حفظ الرمز</button></div>${LG.perr?`<p class="err">${LG.perr}</p>`:''}
 ${qrUrl(SITE,`امسحوا الكود، وادخلوا الرمز ${esc(S.pin)}`)}
 <div class="plist">${pls.length?pls.map(([id,q])=>`<div class="prow"><i class="odot${on(id)?' y':''}" title="${on(id)?'متصل':'مو متصل'}"></i><b>${esc(q.nm)}</b>${S.mode==='t'&&q.side>=0?`<button class="chip sc${q.side} on" data-a="plSide" data-x="${id}" aria-label="غيّر الفريق">${tn(q.side)}</button>`:''}<button class="btn ghost sm" data-a="plRm" data-x="${id}">شيل</button></div>`).join(''):'<p class="small">محد دخل من جواله للحين.</p>'}</div></div>
-<div><button class="btn ghost" data-a="logout">طلعة من الأدمن</button></div></div>`};
+<div class="chips"><button class="btn ghost" data-a="stGo">افحص الاتصال</button><button class="btn ghost" data-a="logout">طلعة من الأدمن</button></div></div>`};
 A.setMode=x=>{if(x===S.mode||!['t','p'].includes(x))return;ask('تغيير طريقة اللعب يصفّر النقاط. نكمل؟',()=>{S.mode=x;if(x==='p'){const ps=Object.entries(S.pl);S.t=ps.length>=2?ps.slice(0,12).map(([id,q])=>({n:q.nm,s:0,pid:id})):[1,2,3].map(i=>({n:'لاعب '+i,s:0}));lvSyncSides()}else{S.t=TNAMES.slice(0,2).map(n=>({n,s:0}));Object.values(S.pl).forEach((q,k)=>q.side=k%2)}S.turn=0;S.bd=null;save();drawScore();R.home();lvPubSoon()})};
 A.setN=x=>{const n=+x;if(S.mode!=='t'||n<2||n>4)return;while(S.t.length<n)S.t.push({n:TNAMES[S.t.length],s:0});S.t.length=n;Object.values(S.pl).forEach(q=>{if(q.side>=n||q.side<0)q.side=0});if(S.turn>=n)S.turn=0;save();drawScore();R.home()};
 A.gTog=x=>{const i=S.games.indexOf(x);if(i>=0){if(S.games.length>1)S.games.splice(i,1)}else S.games.push(x);S.games=G.map(g=>g.id).filter(id=>S.games.includes(id));save();R.home()};
@@ -690,7 +690,7 @@ A.logout=()=>ask('تطلع من وضع الأدمن؟',()=>{lsSet('bait-login','
 
 /* شاشة الدخول */
 const LG={err:'',busy:false,perr:''};
-R.login=()=>{view='login';document.body.classList.add('pl');V.innerHTML=`<div class="pan login c"><h2 class="lz" style="font-size:44px">مسابقة البيت</h2><p class="lead" style="margin:auto">اكتبوا رمز اللعبة اللي يقوله الأدمن</p><input id="pin" class="kin pin" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="···" aria-label="رمز الدخول">${LG.err?`<p class="err">${LG.err}</p>`:''}<button class="btn xl" data-a="login"${LG.busy?' disabled':''}>${LG.busy?'لحظة…':'دخول'}</button></div>`;const e=$('pin');if(e&&matchMedia('(pointer:fine)').matches)e.focus()};
+R.login=()=>{view='login';document.body.classList.add('pl');V.innerHTML=`<div class="pan login c"><h2 class="lz" style="font-size:44px">مسابقة البيت</h2><p class="lead" style="margin:auto">اكتبوا رمز اللعبة اللي يقوله الأدمن</p><input id="pin" class="kin pin" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="···" aria-label="رمز الدخول">${LG.err?`<p class="err">${LG.err}</p>`:''}<button class="btn xl" data-a="login"${LG.busy?' disabled':''}>${LG.busy?'لحظة…':'دخول'}</button><div><button class="btn ghost sm" data-a="stGo">فحص الاتصال</button></div></div>`;const e=$('pin');if(e&&matchMedia('(pointer:fine)').matches)e.focus()};
 A.login=async()=>{if(LG.busy)return;const v=(($('pin')||{}).value||'').trim().replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));if(!/^\d{3,8}$/.test(v)){LG.err='الرمز أرقام بس، 3 أرقام أو أكثر';R.login();return}
 if(!window.crypto||!crypto.subtle){LG.err='افتحوا الموقع من رابطه اللي يبدأ بـ https';R.login();return}
 LG.busy=true;LG.err='';R.login();const adm=await sha('bait-admin:'+v)===ADMH;LG.busy=false;
@@ -783,6 +783,15 @@ A.plFsG=x=>{plSend('fsG',{g:+x})};
 A.plKlW=()=>{const v=(($('pf')||{}).value||'').trim();if(!v)return;plSend('klW',{f:v});LP.kEdit=false;const e=$('pf');if(e)e.value='';R.pl()};
 A.plKlEdit=()=>{LP.kEdit=true;R.pl()};
 A.plKlV=x=>{plSend('klV',{o:+x})};
+
+/* فحص الاتصال */
+R.st=()=>{view='st';document.body.classList.add('pl');V.innerHTML=`<div class="pan pv c login"><h2 class="lz" style="font-size:40px">فحص الاتصال</h2><p class="small">أفحص سيرفرات الاتصال اللي تستخدمها اللعبة من هالجهاز.</p><div id="stout" class="grp"></div><button class="btn ghost" data-a="stBack">رجوع</button></div>`;const out=$('stout');
+if(typeof mqtt==='undefined'||!window.WebSocket){out.innerHTML='<p class="err">ما قدرت أحمّل أداة الاتصال.</p>';return}
+BROKERS.forEach(u=>{const name=u.replace(/^wss?:\/\//,'').split(/[:/]/)[0],row=document.createElement('p');row.className='lead';row.style.margin='0';row.textContent=name+': جاري الفحص…';out.appendChild(row);
+const t0=now(),topic='baitmusabaqa/selftest/'+rid(12),msg=rid(16);let done=false,c=null;const fin=(ok,txt)=>{if(done)return;done=true;row.textContent=name+': '+txt;row.style.color=ok?'var(--g)':'var(--a)';try{c&&c.end(true)}catch(e){}};
+try{c=mqtt.connect(u,{clientId:'bt'+rid(10),connectTimeout:9000,reconnectPeriod:0});c.on('connect',()=>c.subscribe(topic,()=>c.publish(topic,msg)));c.on('message',(t,m)=>{if(String(m)===msg)fin(true,`يشتغل (${now()-t0} ملي ثانية)`)});c.on('error',()=>fin(false,'ما اشتغل'));c.on('close',()=>setTimeout(()=>fin(false,'ما اشتغل'),300))}catch(e){fin(false,'ما اشتغل')}
+setTimeout(()=>fin(false,'ما رد خلال 12 ثانية'),12000)})};
+A.stGo=()=>{location.hash='selftest'};A.stBack=()=>{location.hash=''};
 
 /* الفائز */
 R.win=()=>{const ord=SI().sort((a,b)=>S.t[b].s-S.t[a].s),w=ord.length>1&&S.t[ord[0]].s===S.t[ord[1]].s?-1:ord[0],cols=[...COLS.slice(0,4),'#ffc928','#ffffff'];
