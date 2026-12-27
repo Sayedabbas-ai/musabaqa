@@ -40,7 +40,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-of
 @keyframes up{to{transform:translateY(-36px);opacity:0}}
 @media(max-width:560px){.team{flex-direction:column;align-items:stretch;gap:0;padding:6px 10px}}
 </style>
-<div class="sb"><div id="sbx" class="sb2"></div></div>
+<div class="sb"><div id="sbx" class="sb2"></div><div id="pbar" class="pbar" hidden></div></div>
+<div id="toast" class="toast" role="status" hidden></div>
 
 <style>
 #v>*{max-width:1240px;margin-inline:auto}
@@ -204,6 +205,13 @@ body.pl .sb,body.pl .hd{display:none}
 .msb span.tu{outline:3px solid var(--ink);outline-offset:2px}
 .g:disabled{opacity:.5;cursor:not-allowed}
 .kopt.sel{outline:4px solid var(--ink);outline-offset:2px}
+.sb>div.pbar{display:flex;grid-template-columns:none;align-items:center;gap:8px;overflow-x:auto;margin-top:10px;font-size:14px;font-weight:800;white-space:nowrap;padding-bottom:2px}
+.pbar[hidden]{display:none!important}
+.pc{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:2px solid var(--edge);border-radius:99px;padding:2px 10px}.pc.off{opacity:.55}
+.toast{position:fixed;inset-inline:0;bottom:18px;margin:auto;width:max-content;max-width:90vw;background:var(--ink);color:var(--card);border-radius:14px;padding:10px 18px;font-weight:800;z-index:30;box-shadow:0 4px 0 var(--edge)}
+.toast[hidden]{display:none}
+.logs{font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;direction:ltr;text-align:left;background:var(--bg);border:2px solid var(--edge);border-radius:12px;padding:10px;max-height:58vh;overflow:auto;white-space:pre-wrap;word-break:break-word;margin:0}
+.lrow{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 </style>
 <div class="dlg" id="dlg" hidden role="dialog" aria-modal="true"><div><p></p><div class="duo"><button class="btn ta" id="dy">إيه</button><button class="btn ghost" id="dn">لا</button></div></div></div>
 
@@ -258,6 +266,15 @@ const pts=n=>`<span dir="ltr">+${n}</span>`;
 const kal=n=>n===0?'ولا كلمة':n===1?'كلمة وحدة':n===2?'كلمتين':n<=10?`${n} كلمات`:`${n} كلمة`;
 
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+/* السجل: يحفظ آخر الأحداث والأخطاء عشان نعرف وين المشكلة */
+const VER='2026-12-27c';let LOG=[];try{const o=JSON.parse(localStorage.getItem('bait-log')||'[]');if(Array.isArray(o))LOG=o.slice(-300)}catch(e){}
+let LGT=null;function lg(t,m){LOG.push([Date.now(),String(t).slice(0,8),String(m==null?'':m).slice(0,300)]);if(LOG.length>500)LOG=LOG.slice(-400);clearTimeout(LGT);LGT=setTimeout(()=>{try{localStorage.setItem('bait-log',JSON.stringify(LOG.slice(-300)))}catch(e){}},400);if(t==='err'||t==='csp')try{plLogSoon()}catch(e){}}
+const IN_CLAUDE=location.protocol!=='file:'&&!/(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
+lg('boot',`v${VER} · ${IN_CLAUDE?'claude':location.hostname||'file'} · online=${navigator.onLine} · secure=${window.isSecureContext} · ${navigator.userAgent.slice(0,140)}`);
+addEventListener('error',e=>lg('err',`${e.message||e.type} @${String(e.filename||'').split('/').pop()}:${e.lineno||0}`));
+addEventListener('unhandledrejection',e=>lg('err','promise: '+String(e.reason&&(e.reason.message||e.reason)).slice(0,200)));
+document.addEventListener('securitypolicyviolation',e=>lg('csp',`${e.violatedDirective} blocked ${String(e.blockedURI).slice(0,80)}`));
+addEventListener('online',()=>{lg('net','online');try{lvKick()}catch(e){}});addEventListener('offline',()=>lg('net','offline'));
 const now=()=>Date.now();
 const oldest=(keys,ts,pre)=>shuf(keys).sort((a,b)=>(ts[pre+a]||0)-(ts[pre+b]||0));
 /* سجل الأسئلة اللي طلعت: ينحفظ في حساب Claude إذا متاح، عشان ما تتكرر من جهاز لجهاز */
@@ -269,7 +286,7 @@ async function flush(){if(SBUSY){SPEND=true;return}if(!SK.some(f=>newer(S[f],REM
 async function syncInit(){try{const cl=window.claude;if(!cl||!cl.use)return;const db=await cl.use('db');if(!db)return;const us=await cl.use('user');if(!us||!us.id)return;const id=await us.id();if(!id)return;DBR=db.doc('data/users/'+id+'/game');
 DBR.onSnapshot(snap=>{const d=snap.exists?snap.data():null;if(d){mergeIn(d);REM={};for(const f of SK)REM[f]=Object.assign({},d[f]||{})}if(!(snap.metadata&&snap.metadata.fromCache)){if(!SRDY){SRDY=true;if(view==='home'||(view==='ch'&&C.ph==='set')||(view==='sj'&&(!S.bd||J.picking))||(view==='kl'&&K.ph==='pick'))R[view]()}sync()}},()=>{})}catch(e){}}
 const syncNote=()=>LV.role!=='admin'?'':SRDY?'السجل محفوظ في حسابك، فما يتكرر شي حتى لو لعبتوا من جهاز ثاني.':'السجل محفوظ في هالجهاز.';
-function drawScore(){const box=$('sbx');if(!box)return;const n=NS();if(S.turn>=n)S.turn=0;
+function drawScore(){drawPbar();const box=$('sbx');if(!box)return;const n=NS();if(S.turn>=n)S.turn=0;
 const team=i=>`<div class="team ${cls(i)}${S.turn===i?' on':''}" id="t${i}"><span class="tr">الدور</span><span class="nm" id="m${i}">${tn(i)}</span><span class="sc" id="s${i}">${S.t[i].s}</span></div>`;
 box.className=n===2?'sb2':'sbn';
 box.innerHTML=n===2?`${team(0)}<button class="vs" data-a="turn" aria-label="بدّل الدور" title="بدّل الدور">VS</button>${team(1)}`:`${SI().map(team).join('')}<button class="vs nx" data-a="turn" aria-label="الدور التالي">التالي</button>`}
@@ -606,22 +623,34 @@ else throw 0}catch(e){h+=`<p class="lead" style="margin:auto">${tx('هالكود
 V.innerHTML=h+'</div>'};
 A.pvShow=()=>{PV.show=!PV.show;R.pv()};
 A.pvNext=x=>{if(x==='1')PV.ok++;PV.i++;R.pv()};
-function route(){if(location.hash==='#selftest'){stopTimer();R.st();return true}const t=PT();if(t){stopTimer();if(t!==PV.t){PV.t=t;PV.i=0;PV.show=false;PV.ok=0}view='pv';R.pv();return true}if(view==='pv'||view==='st'){document.body.classList.remove('pl');boot()}return false}
+function route(){if(location.hash==='#selftest'){if(LV.role!=='admin')stopTimer();R.st();return true}if(location.hash==='#log'){R.log();return true}const t=PT();if(t){stopTimer();if(t!==PV.t){PV.t=t;PV.i=0;PV.show=false;PV.ok=0}view='pv';R.pv();return true}if(view==='pv'||view==='st'||view==='log'){if(LV.role==='admin'){document.body.classList.remove('pl');drawScore();go('home')}else if(LV.role==='player')R.pl();else{document.body.classList.remove('pl');boot()}}return false}
 addEventListener('hashchange',route);
 
 /* اللعب من الجوالات: الدخول بالرمز، الأدمن، والاتصال المشفّر */
 const ADMH='876aae34dcf0e5de7976db191b7dbca158f6c2a51daadada9fbcd7d65db37ba6',SITE='https://sayedabbas-ai.github.io/musabaqa/';
-const BROKERS=(()=>{try{const b=new URLSearchParams(location.search).get('broker');if(b&&/^ws:\/\/(localhost|127\.0\.0\.1):\d+(\/[\w/]*)?$/.test(b))return[b]}catch(e){}return['wss://mqtt.eclipseprojects.io:443/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt']})();
+const BROKERS=(()=>{try{const b=new URLSearchParams(location.search).get('broker');if(b&&/^ws:\/\/(localhost|127\.0\.0\.1):\d+(\/[\w/]*)?$/.test(b))return[{u:b}]}catch(e){}return[{u:'wss://mqtt.eclipseprojects.io:443/mqtt'},{u:'wss://public.cloud.shiftr.io:443',o:{username:'public',password:'public'}},{u:'wss://broker.hivemq.com:8884/mqtt'},{u:'wss://broker.emqx.io:8084/mqtt'}]})();
+const bName=b=>b.u.replace(/^wss?:\/\//,'').split(/[:/]/)[0];
 const te=new TextEncoder(),td=new TextDecoder();
 const sha=async v=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode(v)))].map(x=>x.toString(16).padStart(2,'0')).join('');
 const rid=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(x=>B36[x%36]).join('');
 const lsGet=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
-const LV={role:null,pin:'',key:null,base:'',cl:[],seq:0,last:'',lastT:0,mids:[],st:null,priv:null,pid:'',nm:'',side:0,tmEnd:null,found:false,pv:{}};
+const LV={gen:0,att:0,subs:null,onMsg:null,role:null,pin:'',key:null,base:'',cl:[],seq:0,last:'',lastT:0,mids:[],st:null,priv:null,pid:'',nm:'',side:0,tmEnd:null,found:false,pv:{}};
 async function lvKeys(pin){LV.pin=pin;LV.base='baitmusabaqa/v1/'+(await sha('room:'+pin)).slice(0,24);const km=await crypto.subtle.importKey('raw',te.encode(pin),'PBKDF2',false,['deriveKey']);LV.key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:te.encode('bait-musabaqa-v1'),iterations:60000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
 async function enc(o){const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},LV.key,te.encode(JSON.stringify(o)))),u=new Uint8Array(12+ct.length);u.set(iv);u.set(ct,12);return u}
 async function dec(m){try{const u=new Uint8Array(m);if(u.length<29)return null;return JSON.parse(td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(0,12)},LV.key,u.slice(12))))}catch(e){return null}}
 function lvEnd(){for(const c of LV.cl)try{c.end(true)}catch(e){}LV.cl=[]}
-function lvConnect(subs,onMsg){lvEnd();if(typeof mqtt==='undefined'||!window.WebSocket)return;for(const url of BROKERS){try{const c=mqtt.connect(url,{clientId:'bm'+rid(10),clean:true,connectTimeout:9000,reconnectPeriod:4000,keepalive:30});c.on('connect',()=>{c.subscribe(subs());lvTick()});c.on('message',(t,m)=>onMsg(t,m));c.on('close',lvTick);c.on('error',()=>{});LV.cl.push(c)}catch(e){}}}
+async function lvConnect(subs,onMsg){lvEnd();LV.subs=subs;LV.onMsg=onMsg;if(typeof mqtt==='undefined'||!window.WebSocket){lg('mq','mqtt library missing');return}let will=null;if(LV.role==='player'&&LV.key){try{will={topic:LV.base+'/i',payload:await enc({pid:LV.pid,mid:'w'+rid(7),a:'bye',w:1}),qos:0,retain:false}}catch(e){}}
+const gen=++LV.gen;for(const b of BROKERS){const n=bName(b);let t0=now(),tries=0;try{const opt=Object.assign({clientId:'bm'+rid(10),clean:true,connectTimeout:9000,reconnectPeriod:3000,keepalive:LV.role==='player'?15:30},b.o||{});if(will)opt.will=will;const c=mqtt.connect(b.u,opt);c.bn=n;
+c.on('connect',()=>{if(gen!==LV.gen)return;lg('mq',`${n} connected in ${now()-t0}ms${tries?` after ${tries} retries`:''}`);tries=0;LV.everOn=true;LV.att=0;c.subscribe(subs(),err=>{if(err)lg('mq',`${n} subscribe failed: ${err.message||err}`)});if(LV.role==='admin')LV.last='';lvTick()});
+c.on('reconnect',()=>{tries++;t0=now();LV.att=tries;if(tries<=3||tries%10===0)lg('mq',`${n} reconnect #${tries}`);lvTick()});
+c.on('close',()=>{if(gen===LV.gen&&c.wasOn)lg('mq',`${n} closed`);c.wasOn=false;lvTick()});
+c.on('offline',()=>{if(gen===LV.gen)lg('mq',`${n} offline`)});
+c.on('error',e=>{if(gen===LV.gen&&(tries<=2||tries%10===0))lg('mq',`${n} error: ${String(e&&e.message||e).slice(0,120)}`)});
+c.on('packetreceive',pk=>{if(pk&&pk.cmd==='connack')c.wasOn=true});
+c.on('message',(t,m)=>onMsg(t,m));LV.cl.push(c)}catch(e){lg('mq',`${n} connect threw: ${e.message||e}`)}}}
+function lvKick(){if(!LV.role)return;if(!LV.cl.length&&LV.subs){lvConnect(LV.subs,LV.onMsg);return}for(const c of LV.cl)if(!c.connected&&!c.reconnecting)try{c.reconnect()}catch(e){}}
+document.addEventListener('visibilitychange',()=>{lg('net','page '+document.visibilityState);if(LV.role==='player'&&LV.nm&&!LP.nmEdit){if(document.hidden)plSend('bye');else{lvKick();plSend('hi',{nm:LV.nm,side:LV.side})}}else if(!document.hidden)lvKick()});
+addEventListener('pagehide',()=>{if(LV.role==='player'&&LV.nm)plSend('bye')});
 const lvLive=()=>LV.cl.some(c=>c.connected);
 async function lvSend(topic,o,retain){if(!LV.key||!lvLive())return false;const u=await enc(o);for(const c of LV.cl)if(c.connected)c.publish(topic,u,{qos:0,retain:!!retain});return true}
 function lvClear(topic){for(const c of LV.cl)if(c.connected)c.publish(topic,new Uint8Array(0),{qos:0,retain:true})}
@@ -629,19 +658,25 @@ let lvTickT=null;function lvTick(){clearTimeout(lvTickT);lvTickT=setTimeout(()=>
 
 /* الأدمن */
 const LVH={on:()=>LV.role==='admin'&&lvLive()};
-const lvPlayers=()=>Object.entries(S.pl).filter(([,p])=>now()-(p.seen||0)<70000);
-const lvStatus=()=>LV.role!=='admin'?'':typeof mqtt==='undefined'?'ما قدرت أحمّل أداة الاتصال.':lvLive()?`متصل · ${kalP(lvPlayers().length)}`:'مو متصل. اللعب من الجوالات يشتغل من موقع اللعبة على GitHub، والجهاز لازم يكون فيه إنترنت.';
+const lvPlayers=()=>Object.entries(S.pl).filter(([,p])=>p.on&&now()-(p.seen||0)<20000);
+const PLOG={};let toastT=null;function toast(m){const e=$('toast');if(!e)return;e.textContent=m;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,3500)}
+function setOn(id,on,why){const p=S.pl[id];if(!p||!!p.on===on)return;p.on=on;lg(on?'join':'leave',`${p.nm}${why?' ('+why+')':''}`);if(LV.role==='admin'){toast(on?`${p.nm} دخل`:`${p.nm} طلع`);drawPbar();if(view==='home'&&!(document.activeElement&&document.activeElement.tagName==='INPUT'))R.home();lvPubSoon()}}
+setInterval(()=>{if(LV.role!=='admin')return;for(const id in S.pl){const p=S.pl[id];if(p.on&&now()-(p.seen||0)>15000)setOn(id,false,'ما رد')}},3000);
+function drawPbar(){const b=$('pbar');if(!b)return;if(LV.role!=='admin'){b.hidden=true;return}const all=Object.entries(S.pl),on=all.filter(([,p])=>p.on).length,live=lvLive();b.hidden=false;
+b.innerHTML=`<span class="pc${live?'':' off'}"><i class="odot${live?' y':''}"></i>${live?`متصل (${LV.cl.filter(c=>c.connected).length}/${LV.cl.length})`:IN_CLAUDE?'نسخة Claude: بدون جوالات':LV.everOn?'انقطع الاتصال، أحاول أرجع':'جاري الاتصال…'}</span><span class="pc">اللاعبين: ${on} من ${all.length}</span>${all.map(([,p])=>`<span class="pc${p.on?'':' off'}"><i class="odot${p.on?' y':''}"></i>${esc(p.nm)}</span>`).join('')}${!live&&(LV.everOn||LV.att>1)&&!IN_CLAUDE?'<button class="btn ghost sm" data-a="lvRe">أعد الاتصال</button>':''}`}
+A.lvRe=()=>{lg('mq','manual reconnect');if(LV.role==='admin')hostStart();else if(LV.role==='player')plJoin(LV.pin)};
+const lvStatus=()=>LV.role!=='admin'?'':IN_CLAUDE?'هذي نسخة Claude، وما تقدر تتصل بالجوالات. افتحوا موقع اللعبة على GitHub.':typeof mqtt==='undefined'?'ما قدرت أحمّل أداة الاتصال.':lvLive()?`متصل · ${kalP(lvPlayers().length)}`:'مو متصل. اللعب من الجوالات يشتغل من موقع اللعبة على GitHub، والجهاز لازم يكون فيه إنترنت.';
 const kalP=n=>n===0?'ما فيه لاعبين متصلين للحين':n===1?'لاعب واحد متصل':n===2?'لاعبين متصلين':n<=10?`${n} لاعبين متصلين`:`${n} لاعب متصلين`;
 function lvSyncSides(){if(S.mode==='p')for(const id in S.pl)S.pl[id].side=S.t.findIndex(t=>t.pid===id)}
 const lvSmall=()=>{const c=SI().map(i=>Object.values(S.pl).filter(p=>p.side===i).length);return c.indexOf(Math.min(...c))};
 async function hostStart(){if(LV.role!=='admin'||!window.crypto||!crypto.subtle)return;try{await lvKeys(S.pin)}catch(e){return}LV.last='';LV.pv={};lvConnect(()=>[LV.base+'/i'],hostMsg)}
-async function hostMsg(t,m){if(t!==LV.base+'/i'||!m||!m.length)return;const d=await dec(m);if(!d||typeof d.pid!=='string'||!/^[a-z0-9]{6,16}$/.test(d.pid)||typeof d.mid!=='string')return;if(LV.mids.includes(d.mid))return;LV.mids.push(d.mid);if(LV.mids.length>300)LV.mids.shift();
+async function hostMsg(t,m){if(t!==LV.base+'/i'||!m||!m.length)return;const d=await dec(m);if(!d||typeof d.pid!=='string'||!/^[a-z0-9]{6,16}$/.test(d.pid)||typeof d.mid!=='string')return;if(!['hi','bye','lg'].includes(d.a)){if(LV.mids.includes(d.mid))return;LV.mids.push(d.mid);if(LV.mids.length>300)LV.mids.shift()}
 const p=S.pl[d.pid];
-if(d.a==='hi'){const nm=String(d.nm||'').replace(/\s+/g,' ').trim().slice(0,20);if(!nm)return;const old=p?JSON.stringify([p.nm,p.side]):'';let side=S.mode==='t'?(Number.isInteger(d.side)&&d.side>=0&&d.side<NS()?d.side:(p&&p.side>=0&&p.side<NS()?p.side:lvSmall())):-1;S.pl[d.pid]={nm,side,seen:now()};
+if(d.a==='hi'){const nm=String(d.nm||'').replace(/\s+/g,' ').trim().slice(0,20);if(!nm)return;const old=p?JSON.stringify([p.nm,p.side]):'';let side=S.mode==='t'?(Number.isInteger(d.side)&&d.side>=0&&d.side<NS()?d.side:(p&&p.side>=0&&p.side<NS()?p.side:lvSmall())):-1;const wasOn=!!(p&&p.on);S.pl[d.pid]={nm,side,seen:now(),on:wasOn};if(!wasOn)setOn(d.pid,true,p?'رجع':'جديد');
 if(S.mode==='p'){let i=S.t.findIndex(x=>x.pid===d.pid);if(i<0&&S.t.length<12){const blank=S.t.findIndex(x=>!x.pid&&/^لاعب \d+$/.test(x.n)&&!x.s);if(blank>=0){S.t[blank].pid=d.pid;S.t[blank].n=nm}else S.t.push({n:nm,s:0,pid:d.pid})}else if(i>=0)S.t[i].n=nm;lvSyncSides()}
 if(old!==JSON.stringify([nm,S.pl[d.pid].side])){save();drawScore();if(view==='home'&&!(document.activeElement&&document.activeElement.tagName==='INPUT'))R.home()}
 delete LV.pv[d.pid];lvPrivFor(d.pid);lvPubSoon();return}
-if(!p)return;p.seen=now();const f=LVA[d.a];if(f){f(d.pid,d);lvPubSoon()}}
+if(!p)return;if(d.a==='bye'){if(d.w&&now()-(p.seen||0)<7000)return;setOn(d.pid,false,d.w?'انقطع':'سكّر الصفحة');return}if(d.a==='lg'){if(Array.isArray(d.l))PLOG[d.pid]=d.l.slice(-40).map(x=>Array.isArray(x)?[Number(x[0])||0,String(x[1]).slice(0,8),String(x[2]).slice(0,300)]:[0,'?',String(x).slice(0,300)]);return}p.seen=now();if(!p.on)setOn(d.pid,true,'رجع');const f=LVA[d.a];if(f){lg('in',`${p.nm}: ${d.a}`);f(d.pid,d);lvPubSoon()}}
 const LVA={
 fsSeen:id=>{if(F.live&&F.seen){F.seen[id]=1;if(view==='fs')R.fs()}},
 fsV:(id,d)=>{if(!F.live||F.ph!=='vote')return;const i=F.pl.findIndex(q=>q.id===id),v=Number(d.v);if(i<0||!F.pl[v]||v===i)return;F.votes[id]=v;if(view==='fs')R.fs()},
@@ -658,7 +693,7 @@ hr:()=>({L:S.hb?S.hb.L:[],c:S.hb?S.hb.c:[],s:H.sel,p:H.p}),
 sj:()=>{const b=S.bd;if(!b)return{o:null,left:null};let o=null;if(J.open!=null){const[ci,k]=J.open.split('-').map(Number);o=[b.c[ci],b.q[ci][k],J.ans?1:0]}return{o,left:b.c.length*6-Object.keys(b.w).length}},
 dl:()=>({c:Q.cat,n:Q.g.length,l:Q.g[0]||null,d:Q.done?1:0,gv:Q.give?1:0,s:Q.done?Q.sec:-1}),
 kl:()=>{const rv=K.ph==='rev'||K.ph==='lr';return{ph:K.ph,c:K.cat,qi:K.qi,ord:K.ord,wi:K.wi,vi:K.vi,op:['v','rev','lv','lr'].includes(K.ph)?K.opts.map(o=>[rv?o.t:'x',o.ar,o.en||'',rv&&o.au?o.au:[]]):null,sub:Object.keys(K.lw||{}),vt:Object.keys(K.lv||{}),pk:K.ph==='lr'?K.lv:K.ph==='rev'?K.pk:null,ln:K.ph==='lr'?K.ln:null}}};
-function pubState(){const o={v:view,m:S.mode,sd:S.t.map(t=>[t.n,t.s]),tu:S.turn,pl:Object.entries(S.pl).map(([id,q])=>[id,q.nm,q.side]),g:null,tm:null};if(TI)o.tm={r:Math.max(0,TR-el()),T:TT};else if(TP!=null)o.tm={r:TP,T:TT,p:1};const f=PUB[view];if(f)try{o.g=f()}catch(e){}return o}
+function pubState(){const o={v:view,m:S.mode,sd:S.t.map(t=>[t.n,t.s]),tu:S.turn,pl:Object.entries(S.pl).map(([id,q])=>[id,q.nm,q.side,q.on?1:0]),g:null,tm:null};if(TI)o.tm={r:Math.max(0,TR-el()),T:TT};else if(TP!=null)o.tm={r:TP,T:TT,p:1};const f=PUB[view];if(f)try{o.g=f()}catch(e){}return o}
 let lvPT=null;function lvPubSoon(){if(LV.role!=='admin')return;clearTimeout(lvPT);lvPT=setTimeout(lvPub,180)}
 async function lvPub(){if(!LVH.on())return;lvPrivAll();const o=pubState(),key=JSON.stringify(Object.assign({},o,{tm:TI?[T0,TR,TT]:TP!=null?['p',TP,TT]:null}));if(key===LV.last&&now()-LV.lastT<12000)return;LV.last=key;LV.lastT=now();o.at=now();o.sq=++LV.seq;await lvSend(LV.base+'/s',o,true)}
 function lvPrivFor(id){if(!LVH.on())return;let o={k:'-'};
@@ -669,7 +704,7 @@ const js=JSON.stringify(o);if(LV.pv[id]===js)return;LV.pv[id]=js;lvSend(LV.base+
 function lvPrivAll(){for(const id in S.pl)lvPrivFor(id)}
 setInterval(()=>{if(LV.role==='admin'){lvPub();const e=$('lvst');if(e)e.textContent=lvStatus()}},4000);
 const qrUrl=(u,cap)=>`<div class="qrw"><div class="qrc">${qrSvg(u)}</div><p class="small c">${cap}</p></div>`;
-const setHtml=()=>{const pls=Object.entries(S.pl),on=id=>now()-(S.pl[id].seen||0)<70000;
+const setHtml=()=>{const pls=Object.entries(S.pl),on=id=>!!S.pl[id].on;
 return `<h3 class="sec-h">الإعدادات</h3><div class="pan set">
 <div class="grp"><h4>طريقة اللعب</h4><div class="chips"><button class="chip${S.mode==='t'?' on':''}" data-a="setMode" data-x="t">فرق</button><button class="chip${S.mode==='p'?' on':''}" data-a="setMode" data-x="p">كل لاعب لحاله</button></div>${S.mode==='t'?`<div class="chips">${[2,3,4].map(n=>`<button class="chip${NS()===n?' on':''}" data-a="setN" data-x="${n}">${n} فرق</button>`).join('')}</div>`:'<p class="small">اللاعبين اللي يدخلون من جوالاتهم ينضافون هنا بروحهم، وتقدر تضيف أسماء من فوق.</p>'}</div>
 <div class="grp"><h4>الألعاب اللي بتلعبونها</h4><div class="chips">${G.map(g=>`<button class="chip${S.games.includes(g.id)?' on':''}" data-a="gTog" data-x="${g.id}">${g.t}</button>`).join('')}</div></div>
@@ -677,7 +712,7 @@ return `<h3 class="sec-h">الإعدادات</h3><div class="pan set">
 <div class="pinrow"><span>رمز الدخول للاعبين</span><input id="pinv" class="kin pin" inputmode="numeric" maxlength="6" autocomplete="off" value="${esc(S.pin)}" aria-label="رمز الدخول للاعبين"><button class="btn sm" data-a="pinSave">حفظ الرمز</button></div>${LG.perr?`<p class="err">${LG.perr}</p>`:''}
 ${qrUrl(SITE,`امسحوا الكود، وادخلوا الرمز ${esc(S.pin)}`)}
 <div class="plist">${pls.length?pls.map(([id,q])=>`<div class="prow"><i class="odot${on(id)?' y':''}" title="${on(id)?'متصل':'مو متصل'}"></i><b>${esc(q.nm)}</b>${S.mode==='t'&&q.side>=0?`<button class="chip sc${q.side} on" data-a="plSide" data-x="${id}" aria-label="غيّر الفريق">${tn(q.side)}</button>`:''}<button class="btn ghost sm" data-a="plRm" data-x="${id}">شيل</button></div>`).join(''):'<p class="small">محد دخل من جواله للحين.</p>'}</div></div>
-<div class="chips"><button class="btn ghost" data-a="stGo">افحص الاتصال</button><button class="btn ghost" data-a="logout">طلعة من الأدمن</button></div></div>`};
+<div class="chips"><button class="btn ghost" data-a="stGo">افحص الاتصال</button><button class="btn ghost" data-a="logGo">السجل</button><button class="btn ghost" data-a="logout">طلعة من الأدمن</button></div></div>`};
 A.setMode=x=>{if(x===S.mode||!['t','p'].includes(x))return;ask('تغيير طريقة اللعب يصفّر النقاط. نكمل؟',()=>{S.mode=x;if(x==='p'){const ps=Object.entries(S.pl);S.t=ps.length>=2?ps.slice(0,12).map(([id,q])=>({n:q.nm,s:0,pid:id})):[1,2,3].map(i=>({n:'لاعب '+i,s:0}));lvSyncSides()}else{S.t=TNAMES.slice(0,2).map(n=>({n,s:0}));Object.values(S.pl).forEach((q,k)=>q.side=k%2)}S.turn=0;S.bd=null;save();drawScore();R.home();lvPubSoon()})};
 A.setN=x=>{const n=+x;if(S.mode!=='t'||n<2||n>4)return;while(S.t.length<n)S.t.push({n:TNAMES[S.t.length],s:0});S.t.length=n;Object.values(S.pl).forEach(q=>{if(q.side>=n||q.side<0)q.side=0});if(S.turn>=n)S.turn=0;save();drawScore();R.home()};
 A.gTog=x=>{const i=S.games.indexOf(x);if(i>=0){if(S.games.length>1)S.games.splice(i,1)}else S.games.push(x);S.games=G.map(g=>g.id).filter(id=>S.games.includes(id));save();R.home()};
@@ -690,25 +725,26 @@ A.logout=()=>ask('تطلع من وضع الأدمن؟',()=>{lsSet('bait-login','
 
 /* شاشة الدخول */
 const LG={err:'',busy:false,perr:''};
-R.login=()=>{view='login';document.body.classList.add('pl');V.innerHTML=`<div class="pan login c"><h2 class="lz" style="font-size:44px">مسابقة البيت</h2><p class="lead" style="margin:auto">اكتبوا رمز اللعبة اللي يقوله الأدمن</p><input id="pin" class="kin pin" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="···" aria-label="رمز الدخول">${LG.err?`<p class="err">${LG.err}</p>`:''}<button class="btn xl" data-a="login"${LG.busy?' disabled':''}>${LG.busy?'لحظة…':'دخول'}</button><div><button class="btn ghost sm" data-a="stGo">فحص الاتصال</button></div></div>`;const e=$('pin');if(e&&matchMedia('(pointer:fine)').matches)e.focus()};
+R.login=()=>{view='login';document.body.classList.add('pl');V.innerHTML=`<div class="pan login c"><h2 class="lz" style="font-size:44px">مسابقة البيت</h2><p class="lead" style="margin:auto">اكتبوا رمز اللعبة اللي يقوله الأدمن</p><input id="pin" class="kin pin" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="···" aria-label="رمز الدخول">${LG.err?`<p class="err">${LG.err}</p>`:''}<button class="btn xl" data-a="login"${LG.busy?' disabled':''}>${LG.busy?'لحظة…':'دخول'}</button><div class="lrow"><button class="btn ghost sm" data-a="stGo">فحص الاتصال</button><button class="btn ghost sm" data-a="logGo">السجل</button></div>${IN_CLAUDE?`<p class="small">هذي نسخة Claude. اللاعبين يدخلون من موقع اللعبة: <a href="${SITE}" target="_blank" rel="noopener">${SITE.replace('https://','')}</a></p>`:''}</div>`;const e=$('pin');if(e&&matchMedia('(pointer:fine)').matches)e.focus()};
 A.login=async()=>{if(LG.busy)return;const v=(($('pin')||{}).value||'').trim().replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));if(!/^\d{3,8}$/.test(v)){LG.err='الرمز أرقام بس، 3 أرقام أو أكثر';R.login();return}
 if(!window.crypto||!crypto.subtle){LG.err='افتحوا الموقع من رابطه اللي يبدأ بـ https';R.login();return}
 LG.busy=true;LG.err='';R.login();const adm=await sha('bait-admin:'+v)===ADMH;LG.busy=false;
 if(adm){lsSet('bait-login','a');adminIn()}else{lsSet('bait-login','p:'+v);plJoin(v)}};
-function adminIn(){LV.role='admin';document.body.classList.remove('pl');drawScore();go('home');syncInit();hostStart()}
+function adminIn(){LV.role='admin';lg('role','admin');document.body.classList.remove('pl');drawScore();go('home');syncInit();hostStart()}
 function boot(){const l=lsGet('bait-login');if(l==='a')adminIn();else if(/^p:\d{3,8}$/.test(l)&&window.crypto&&crypto.subtle)plJoin(l.slice(2));else R.login()}
 
 /* شاشة اللاعب المتصل */
 const LP={ci:0,crd:-1,show:false,frd:-1,fseen:{},kEdit:false,lost:false,to:null,hb:null,tt:null,nmEdit:false};
-async function plJoin(pin){LV.role='player';view='pl';document.body.classList.add('pl');LV.st=null;LV.priv=null;LV.found=false;LP.lost=false;
+async function plJoin(pin){LV.role='player';lg('role','player');view='pl';document.body.classList.add('pl');LV.st=null;LV.priv=null;LV.found=false;LP.lost=false;
 try{await lvKeys(pin)}catch(e){LG.err='المتصفح ما يدعم التشفير';lsSet('bait-login','');LV.role=null;R.login();return}
 LV.pid=lsGet('bait-pid');if(!/^[a-z0-9]{10}$/.test(LV.pid)){LV.pid=rid(10);lsSet('bait-pid',LV.pid)}LV.nm=lsGet('bait-name').slice(0,20);LV.side=parseInt(lsGet('bait-side'))||0;LP.nmEdit=!LV.nm;
 lvConnect(()=>[LV.base+'/s',LV.base+'/u/'+LV.pid],plMsg);R.pl();
-clearTimeout(LP.to);LP.to=setTimeout(()=>{if(!LV.found&&LV.role==='player'){LP.lost=true;R.pl()}},12000);
-clearInterval(LP.hb);LP.hb=setInterval(()=>{if(LV.role==='player'&&LV.nm&&!LP.nmEdit)plSend('hi',{nm:LV.nm,side:LV.side})},20000)}
+clearTimeout(LP.to);LP.to=setTimeout(()=>{if(!LV.found&&LV.role==='player'){LP.lost=true;lg('mq',`no game found for this PIN (connected: ${LV.cl.filter(c=>c.connected).map(c=>c.bn).join(',')||'none'})`);R.pl()}},12000);
+clearInterval(LP.hb);LP.hb=setInterval(()=>{if(LV.role==='player'&&LV.nm&&!LP.nmEdit&&!document.hidden)plSend('hi',{nm:LV.nm,side:LV.side})},5000)}
+let plLogT=null;function plLogSoon(){if(LV.role!=='player'||!LV.found)return;clearTimeout(plLogT);plLogT=setTimeout(()=>plSend('lg',{l:LOG.filter(x=>['mq','err','csp','net','st','boot'].includes(x[1])).slice(-30)}),3000)}
 const plSend=(a,o)=>lvSend(LV.base+'/i',Object.assign({pid:LV.pid,mid:rid(8),a},o||{}));
 async function plMsg(t,m){if(LV.role!=='player'||!m||!m.length)return;const d=await dec(m);if(!d)return;
-if(t===LV.base+'/s'){if(LV.st&&d.at<=LV.st.at)return;LV.st=d;if(!LV.found){LV.found=true;LP.lost=false;if(LV.nm&&!LP.nmEdit)plSend('hi',{nm:LV.nm,side:LV.side})}
+if(t===LV.base+'/s'){if(LV.st&&d.at<=LV.st.at)return;LV.st=d;if(!LV.found){LV.found=true;LP.lost=false;lg('mq','game found');if(LV.nm&&!LP.nmEdit)plSend('hi',{nm:LV.nm,side:LV.side});plLogSoon()}
 LV.tmEnd=d.tm&&!d.tm.p?now()+d.tm.r*1000:null;const me=(d.pl||[]).find(x=>x[0]===LV.pid);if(me&&d.m==='t'&&Number.isInteger(me[2])&&me[2]>=0&&me[2]!==LV.side){LV.side=me[2];lsSet('bait-side',String(me[2]))}R.pl()}
 else if(t===LV.base+'/u/'+LV.pid){LV.priv=d;R.pl()}}
 const pName=id=>{const q=((LV.st||{}).pl||[]).find(x=>x[0]===id);return q?esc(q[1]):'؟'},sdName=i=>{const q=((LV.st||{}).sd||[])[i];return q?esc(q[0]):'؟'};
@@ -762,13 +798,13 @@ if(g.ph==='lv'){const mi=pr.k==='kl'?pr.mi||[]:[],my=pr.k==='kl'?pr.v:-1;return 
 if(g.ph==='rev'||g.ph==='lr')return Qh+`<div class="kopts">${(g.op||[]).map((o,j)=>`<div class="kopt${o[0]==='r'?' real':''}"><span class="n">${j+1}</span><span class="tx">${ot(o)}${tags(o,j)}</span></div>`).join('')}</div>${g.ln?`<ul class="klines">${g.ln.map(klLine).join('')}</ul>`:''}`;return ''}};
 R.pl=()=>{if(LV.role!=='player')return;view='pl';document.body.classList.add('pl');const vals={};V.querySelectorAll('input[id]').forEach(e=>vals[e.id]=e.value);const ae=document.activeElement,fid=ae&&ae.tagName==='INPUT'?ae.id:null;const st=LV.st;
 let h=`<div class="top"><h2>${LV.nm&&!LP.nmEdit?esc(LV.nm):'مسابقة البيت'}</h2><div class="chips">${langBtn()}<button class="btn ghost sm" data-a="plOut">خروج</button></div></div>`;
-if(LP.lost&&!LV.found)h+=`<div class="pan pv c"><p class="lead" style="margin:auto">ما لقيت لعبة بهالرمز. تأكدوا من الرمز، وإن الأدمن فاتح اللعبة وجهازه متصل بالإنترنت.</p><div class="duo"><button class="btn" data-a="plRetry">حاول مرة ثانية</button><button class="btn ghost" data-a="plOut">غيّر الرمز</button></div></div>`;
+if(LP.lost&&!LV.found)h+=`<div class="pan pv c"><p class="lead" style="margin:auto">ما لقيت لعبة بهالرمز. تأكدوا من الرمز، وإن الأدمن فاتح اللعبة وجهازه متصل بالإنترنت.</p><div class="duo"><button class="btn" data-a="plRetry">حاول مرة ثانية</button><button class="btn ghost" data-a="plOut">غيّر الرمز</button></div><div class="lrow"><button class="btn ghost sm" data-a="stGo">فحص الاتصال</button><button class="btn ghost sm" data-a="logGo">السجل</button></div></div>`;
 else if(LP.nmEdit||!LV.nm)h+=`<div class="pan pv c"><p class="lead" style="margin:auto">شنو اسمك؟</p><input id="pn" class="kin" maxlength="20" autocomplete="off" value="${esc(LV.nm)}" placeholder="اسمك" aria-label="اسمك">${st&&st.m==='t'?`<h4>فريقك</h4><div class="chips" style="justify-content:center">${st.sd.map((q,i)=>`<button class="chip sc${i}${LV.side===i?' on':''}" data-a="plTeam" data-x="${i}">${esc(q[0])}</button>`).join('')}</div>`:''}<button class="btn xl" data-a="plName">ادخل</button>${!st?'<p class="small">جاري الاتصال باللعبة…</p>':''}</div>`;
 else if(!st)h+=`<div class="pan pv c">${LP.lost?`<p class="lead" style="margin:auto">ما لقيت لعبة بهالرمز. تأكدوا من الرمز، وإن الأدمن فاتح اللعبة وجهازه متصل بالإنترنت.</p><div class="duo"><button class="btn" data-a="plRetry">حاول مرة ثانية</button><button class="btn ghost" data-a="plOut">غيّر الرمز</button></div>`:'<p class="lead" style="margin:auto">جاري الاتصال باللعبة…</p>'}</div>`;
 else{const me=(st.pl||[]).find(x=>x[0]===LV.pid),myS=me?me[2]:-1,title=st.v==='win'?'النتيجة':((G.find(x=>x.id===st.v)||{}).t||'');
 h+=`<div class="msb">${st.sd.map((q,i)=>`<span style="background:${COLS[i%12]}" class="${st.tu===i?'tu':''}">${esc(q[0])} <b>${Number(q[1])||0}</b>${myS===i?' · أنت':''}</span>`).join('')}</div>`;
-h+=`<div class="pan pv c" style="margin-top:14px">${title?`<p class="small">${esc(title)}</p>`:''}${st.tm?`<div class="tmr${st.tm.p?' paused':''}" id="ptm"><b></b><span><i></i></span></div>`:''}${(()=>{try{const f=PR[st.v];return f?f(st.g||{},st):''}catch(e){return ''}})()}${now()-(st.at||0)>15*60000?'<p class="err">الأدمن مو متصل الحين.</p>':''}${!lvLive()?'<p class="err">الاتصال انقطع، أحاول أرجع…</p>':''}</div>`;
-h+=`<p class="small c" style="margin-top:12px"><button class="btn ghost sm" data-a="plRename">غيّر اسمي${st.m==='t'?' أو فريقي':''}</button></p>`}
+h+=`<div class="pan pv c" style="margin-top:14px">${title?`<p class="small">${esc(title)}</p>`:''}${st.tm?`<div class="tmr${st.tm.p?' paused':''}" id="ptm"><b></b><span><i></i></span></div>`:''}${(()=>{try{const f=PR[st.v];return f?f(st.g||{},st):''}catch(e){return ''}})()}${now()-(st.at||0)>15*60000?'<p class="err">الأدمن مو متصل الحين.</p>':''}${!lvLive()?`<p class="err">الاتصال انقطع، أحاول أرجع…${LV.att?` (محاولة ${LV.att})`:''}</p><button class="btn ghost sm" data-a="lvRe">أعد الاتصال</button>`:''}</div>`;
+h+=`<p class="small c" style="margin-top:12px"><button class="btn ghost sm" data-a="plRename">غيّر اسمي${st.m==='t'?' أو فريقي':''}</button> <button class="btn ghost sm" data-a="logGo">السجل</button></p>`}
 V.innerHTML=h;for(const k in vals){const e=$(k);if(e)e.value=vals[k]}if(fid&&$(fid)){const e=$(fid);e.focus();try{e.setSelectionRange(e.value.length,e.value.length)}catch(x){}}plTimer()};
 function plTimer(){clearInterval(LP.tt);const b=$('ptm'),T=LV.st&&LV.st.tm;if(!b||!T)return;const draw=()=>{const l=T.p||!LV.tmEnd?T.r:Math.max(0,(LV.tmEnd-now())/1000);b.querySelector('b').textContent=Math.ceil(l);b.querySelector('i').style.width=Math.min(100,l/(T.T||1)*100)+'%';b.classList.toggle('low',l<=5)};draw();if(!T.p)LP.tt=setInterval(draw,250)}
 A.plName=()=>{const v=(($('pn')||{}).value||'').replace(/\s+/g,' ').trim().slice(0,20);if(!v)return;LV.nm=v;lsSet('bait-name',v);lsSet('bait-side',String(LV.side));LP.nmEdit=false;plSend('hi',{nm:v,side:LV.side});R.pl()};
@@ -785,13 +821,24 @@ A.plKlEdit=()=>{LP.kEdit=true;R.pl()};
 A.plKlV=x=>{plSend('klV',{o:+x})};
 
 /* فحص الاتصال */
-R.st=()=>{view='st';document.body.classList.add('pl');V.innerHTML=`<div class="pan pv c login"><h2 class="lz" style="font-size:40px">فحص الاتصال</h2><p class="small">أفحص سيرفرات الاتصال اللي تستخدمها اللعبة من هالجهاز.</p><div id="stout" class="grp"></div><button class="btn ghost" data-a="stBack">رجوع</button></div>`;const out=$('stout');
-if(typeof mqtt==='undefined'||!window.WebSocket){out.innerHTML='<p class="err">ما قدرت أحمّل أداة الاتصال.</p>';return}
-BROKERS.forEach(u=>{const name=u.replace(/^wss?:\/\//,'').split(/[:/]/)[0],row=document.createElement('p');row.className='lead';row.style.margin='0';row.textContent=name+': جاري الفحص…';out.appendChild(row);
-const t0=now(),topic='baitmusabaqa/selftest/'+rid(12),msg=rid(16);let done=false,c=null;const fin=(ok,txt)=>{if(done)return;done=true;row.textContent=name+': '+txt;row.style.color=ok?'var(--g)':'var(--a)';try{c&&c.end(true)}catch(e){}};
-try{c=mqtt.connect(u,{clientId:'bt'+rid(10),connectTimeout:9000,reconnectPeriod:0});c.on('connect',()=>c.subscribe(topic,()=>c.publish(topic,msg)));c.on('message',(t,m)=>{if(String(m)===msg)fin(true,`يشتغل (${now()-t0} ملي ثانية)`)});c.on('error',e=>fin(false,'ما اشتغل'+(e&&e.message?` (${String(e.message).slice(0,60)})`:'')));c.on('close',()=>setTimeout(()=>fin(false,'ما اشتغل (انقطع الاتصال)'),300))}catch(e){fin(false,'ما اشتغل')}
+R.st=()=>{view='st';document.body.classList.add('pl');V.innerHTML=`<div class="pan pv c login"><h2 class="lz" style="font-size:40px">فحص الاتصال</h2><p class="small">النسخة ${VER} · ${IN_CLAUDE?'داخل Claude':esc(location.hostname||'ملف')}</p>${IN_CLAUDE?`<p class="err">هذي نسخة Claude، وClaude يمنع الاتصال بالسيرفرات من داخله. افتحوا الفحص من موقع اللعبة: <a href="${SITE}#selftest" target="_blank" rel="noopener">${SITE.replace('https://','')}</a></p>`:''}<div id="stout" class="grp"></div><div class="lrow"><button class="btn" data-a="stGo2">افحص مرة ثانية</button><button class="btn ghost" data-a="logGo">السجل</button><button class="btn ghost" data-a="stBack">رجوع</button></div></div>`;const out=$('stout');const row=(t,c)=>{const r=document.createElement('p');r.className='lead';r.style.margin='0';r.textContent=t;if(c)r.style.color=c;out.appendChild(r);return r};
+lg('st',`start · online=${navigator.onLine}`);row('الإنترنت في الجهاز: '+(navigator.onLine?'شغّال':'مقطوع'),navigator.onLine?'':'var(--a)');
+const net=row('الوصول للإنترنت: جاري الفحص…');fetch('https://www.gstatic.com/generate_204',{mode:'no-cors',cache:'no-store'}).then(()=>{net.textContent='الوصول للإنترنت: شغّال';net.style.color='var(--g)';lg('st','https ok')}).catch(e=>{net.textContent='الوصول للإنترنت: ما اشتغل';net.style.color='var(--a)';lg('st','https failed: '+(e.message||e))});
+if(typeof mqtt==='undefined'||!window.WebSocket){row('ما قدرت أحمّل أداة الاتصال.','var(--a)');lg('st','mqtt missing');return}
+let okN=0,doneN=0;const sum=row('');
+BROKERS.forEach(b=>{const name=bName(b),r=row(name+': جاري الفحص…');const t0=now(),topic='baitmusabaqa/selftest/'+rid(12),msg=rid(16);let done=false,c=null,why='';
+const fin=(ok,txt)=>{if(done)return;done=true;doneN++;if(ok)okN++;r.textContent=name+': '+txt;r.style.color=ok?'var(--g)':'var(--a)';lg('st',`${name}: ${ok?'ok':'fail'} ${txt}`);try{c&&c.end(true)}catch(e){}if(doneN===BROKERS.length){sum.textContent=okN?`النتيجة: ${okN} من ${BROKERS.length} تشتغل، فاللعب من الجوالات بيشتغل.`:'النتيجة: ولا سيرفر اشتغل من هالجهاز. انسخوا السجل وأرسلوه.';sum.style.color=okN?'var(--g)':'var(--a)';sum.style.fontWeight='800'}};
+try{c=mqtt.connect(b.u,Object.assign({clientId:'bt'+rid(10),connectTimeout:9000,reconnectPeriod:0},b.o||{}));c.on('connect',()=>c.subscribe(topic,()=>c.publish(topic,msg)));c.on('message',(t,m)=>{if(String(m)===msg)fin(true,`يشتغل (${now()-t0} ملي ثانية)`)});c.on('error',e=>{why=String(e&&e.message||e).slice(0,80);fin(false,'ما اشتغل ('+why+')')});c.on('close',()=>setTimeout(()=>fin(false,'ما اشتغل'+(why?'':' (انقطع الاتصال)')),400))}catch(e){fin(false,'ما اشتغل ('+(e.message||e)+')')}
 setTimeout(()=>fin(false,'ما رد خلال 12 ثانية'),12000)})};
+A.stGo2=()=>R.st();
 A.stGo=()=>{location.hash='selftest'};A.stBack=()=>{location.hash=''};
+const fmtT=t=>{const d=new Date(t);return [d.getHours(),d.getMinutes(),d.getSeconds()].map(x=>String(x).padStart(2,'0')).join(':')};
+const logLines=l=>l.map(x=>`${fmtT(x[0])} [${x[1]}] ${x[2]}`).join('\n');
+function logText(){let t=`مسابقة البيت · v${VER} · ${LV.role||'login'} · ${new Date().toISOString()}\n${navigator.userAgent}\n${IN_CLAUDE?'claude':location.hostname}\n\n${logLines(LOG.slice(-250))}`;for(const id in PLOG){t+=`\n\n--- ${(S.pl[id]||{nm:id}).nm} ---\n${logLines(PLOG[id])}`}return t}
+R.log=()=>{view='log';document.body.classList.add('pl');V.innerHTML=`<div class="pan pv"><h2 class="lz c" style="font-size:40px">السجل</h2><p class="small c">هنا آخر الأحداث والأخطاء${LV.role==='admin'&&Object.keys(PLOG).length?'، ومعاها سجلات جوالات اللاعبين':''}. انسخوه وأرسلوه لي عشان أشوف المشكلة.</p><pre class="logs" id="logs"></pre><div class="lrow"><button class="btn" data-a="logCopy">انسخ السجل</button><button class="btn ghost" data-a="logClr">امسح</button><button class="btn ghost" data-a="stBack">رجوع</button></div></div>`;const e=$('logs');e.textContent=logText();e.scrollTop=e.scrollHeight};
+A.logGo=()=>{location.hash='log'};
+A.logCopy=()=>{const t=logText();const ok=()=>toast('انسخ السجل، الصقه في المحادثة');const fb=()=>{const ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();let d=false;try{d=document.execCommand('copy')}catch(x){}ta.remove();if(d)ok();else{const r=document.createRange(),el=$('logs');if(el){r.selectNodeContents(el);const sel=getSelection();sel.removeAllRanges();sel.addRange(r)}toast('ظلّلت السجل، انسخه يدوي')}};try{navigator.clipboard.writeText(t).then(ok,fb)}catch(x){fb()}};
+A.logClr=()=>ask('تمسح السجل؟',()=>{LOG=[];for(const k in PLOG)delete PLOG[k];try{localStorage.setItem('bait-log','[]')}catch(e){}lg('boot','cleared');R.log()});
 
 /* الفائز */
 R.win=()=>{const ord=SI().sort((a,b)=>S.t[b].s-S.t[a].s),w=ord.length>1&&S.t[ord[0]].s===S.t[ord[1]].s?-1:ord[0],cols=[...COLS.slice(0,4),'#ffc928','#ffffff'];
@@ -818,7 +865,7 @@ V.addEventListener('input',e=>{const id=e.target.id;const fm=/^f(\d+)$/.exec(id)
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!DL.hidden){DL.hidden=true;return}if(e.key==='Enter'&&e.target.id==='kf'){e.preventDefault();A.klF();return}if(e.key==='Enter'&&e.target.id==='pin'){e.preventDefault();A.login();return}if(e.key==='Enter'&&e.target.id==='pn'){e.preventDefault();A.plName();return}if(e.key==='Enter'&&e.target.id==='pf'){e.preventDefault();A.plKlW();return}if(e.key==='Enter'&&e.target.id==='pinv'){e.preventDefault();A.pinSave();return}if(e.key==='Enter'&&e.target.id==='dq'){const b=$('ds')&&$('ds').querySelector('[data-a=dlG]');if(b){e.preventDefault();A.dlG(b.dataset.x)}}});
 
 function start(d){try{const x=d&&d.t?d:JSON.parse(localStorage.getItem(KEY)||'null');if(x&&Array.isArray(x.t)&&x.t.length>=2&&x.t.length<=12){
-S.t=x.t.map((t,i)=>{const o={n:String(t.n||TNAMES[i]||'لاعب '+(i+1)).slice(0,24),s:Number(t.s)||0};if(typeof t.pid==='string')o.pid=t.pid.slice(0,16);return o});S.turn=Number.isInteger(x.turn)&&x.turn<S.t.length?x.turn:0;if(x.mode==='p'||x.mode==='t')S.mode=x.mode;if(typeof x.pin==='string'&&/^\d{3,6}$/.test(x.pin))S.pin=x.pin;if(Array.isArray(x.games))S.games=x.games.filter(g=>G.some(z=>z.id===g));if(x.pl&&typeof x.pl==='object')for(const k in x.pl){const p=x.pl[k];if(/^[a-z0-9]{6,16}$/.test(k)&&p&&typeof p.nm==='string')S.pl[k]={nm:p.nm.slice(0,20),side:Number.isInteger(p.side)?p.side:0,seen:0}}S.mute=!!x.mute;if(LANGS.some(l=>l[0]===x.lang))S.lang=x.lang;if([0,20,30,45,60].includes(x.bdur))S.bdur=x.bdur;if(LVL.some(l=>l[0]===x.lv))S.lv=x.lv;
+S.t=x.t.map((t,i)=>{const o={n:String(t.n||TNAMES[i]||'لاعب '+(i+1)).slice(0,24),s:Number(t.s)||0};if(typeof t.pid==='string')o.pid=t.pid.slice(0,16);return o});S.turn=Number.isInteger(x.turn)&&x.turn<S.t.length?x.turn:0;if(x.mode==='p'||x.mode==='t')S.mode=x.mode;if(typeof x.pin==='string'&&/^\d{3,6}$/.test(x.pin))S.pin=x.pin;if(Array.isArray(x.games))S.games=x.games.filter(g=>G.some(z=>z.id===g));if(x.pl&&typeof x.pl==='object')for(const k in x.pl){const p=x.pl[k];if(/^[a-z0-9]{6,16}$/.test(k)&&p&&typeof p.nm==='string')S.pl[k]={nm:p.nm.slice(0,20),side:Number.isInteger(p.side)?p.side:0,seen:0,on:false}}S.mute=!!x.mute;if(LANGS.some(l=>l[0]===x.lang))S.lang=x.lang;if([0,20,30,45,60].includes(x.bdur))S.bdur=x.bdur;if(LVL.some(l=>l[0]===x.lv))S.lv=x.lv;
 if(Array.isArray(x.cu))for(const w of x.cu)if(typeof w==='string')S.wu[w]=S.wu[w]||1;
 for(const f of SK)if(x[f]&&typeof x[f]==='object')for(const k in x[f]){const v=Number(x[f][k]);if(v>0)S[f][k]=Math.max(S[f][k]||0,v)}
 if(x.sju&&typeof x.sju==='object')for(const k in x.sju)if(SJM[k]&&Array.isArray(x.sju[k]))for(const i of x.sju[k])if(Number.isInteger(i)&&SJM[k].all[i])S.su[k+':'+i]=S.su[k+':'+i]||1;
