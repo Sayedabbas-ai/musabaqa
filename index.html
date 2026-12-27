@@ -583,7 +583,7 @@ function kSame(a,b){const A=kTok(a),B=kTok(b);if(!A.length||!B.length)return fal
 const isN=w=>/^\d+$/.test(w),isU=w=>w[0]==='#',na=A.filter(isN),nb=B.filter(isN);
 if(na.length&&na.join()===nb.join()){const ua=A.filter(isU),ub=B.filter(isU),ra=A.filter(w=>!isN(w)&&!isU(w)),rb=B.filter(w=>!isN(w)&&!isU(w));if(!ra.length&&!ua.length||!rb.length&&!ub.length)return true;if(ra.join()===rb.join()&&(ua.join()===ub.join()||!ua.length||!ub.length))return true;return false}
 if(na.length||nb.length)return false;
-const ja=A.join(''),jb=B.join('');if(ja.length>=5&&jb.length>=5&&lev1(ja,jb))return true;
+if(A.length===B.length){let df=0,ok=true;for(let i=0;i<A.length;i++){if(A[i]===B[i])continue;if(++df>1||A[i].length<4||B[i].length<4||!lev1(A[i],B[i])){ok=false;break}}if(ok&&df===1)return true}
 const key=X=>[...X].sort((x,y)=>y.length-x.length)[0];if(A.every(w=>B.includes(w))&&A.includes(key(B))&&B.length>1)return true;return false}
 function klNew(cat){const c=KLM[cat];if(!c)return;K.cat=cat;K.qi=oldest(c.q.map((_,i)=>i),S.ku,cat+':')[0];S.ku[cat+':'+K.qi]=now();save();sync();K.fk=SI().map(()=>'');K.pk=SI().map(()=>-1);K.err='';K.qr=false;K.lines=[];K.ord=SI().map(k=>(S.turn+k)%NS());K.lw={};K.lv={};K.lerr={};K.live=false;K.ln=[];K.wi=0;K.vi=0;K.ph='q'}
 const kQ=q=>`<div class="topic"><p class="small">${tx(KLM[K.cat].n,KLM[K.cat].e)}</p><h3 class="q">${tx(q[0],q[3])}</h3></div>`;
