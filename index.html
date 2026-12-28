@@ -240,12 +240,13 @@ body.pl .sb,body.pl .hd{display:none}
 </style>
 <div class="dlg" id="dlg" hidden role="dialog" aria-modal="true"><div><p></p><div class="duo"><button class="btn ta" id="dy">إيه</button><button class="btn ghost" id="dn">لا</button></div></div></div>
 
-<script src="data.js"></script>
-<script src="en.js"></script>
-<script src="more.js"></script>
-<script src="kalak.js"></script>
-<script src="qr.js"></script>
-<script src="mqtt.min.js"></script>
+<script src="data.js?v=20261228"></script>
+<script src="en.js?v=20261228"></script>
+<script src="more.js?v=20261228"></script>
+<script src="kalak.js?v=20261228"></script>
+<script src="dle.js?v=20261228"></script>
+<script src="qr.js?v=20261228"></script>
+<script src="mqtt.min.js?v=20261228"></script>
 <script>
 {
 const D=window.DATA||{ch:{},bd:{'البحرين':[],'عالمية':[]},fs:{},sj:[],dl:[]};
@@ -514,7 +515,7 @@ else if(HI.ph==='w'){const ps=Object.entries(S.pl);h+=`${hiQ(b.L[HI.k],HI.p)}${t
 else if(HI.ph==='chk'){const st=hiStatus(),q=(HR[b.L[HI.k]]||[])[HI.p];h+=`${hiQ(b.L[HI.k],HI.p)}<p class="small c">اضغط على أي إجابة عشان تقلبها بين صح وغلط. المكررة تاخذ صفر.</p><div class="plist">${Object.entries(st).map(([id,x])=>`<button class="prow hichk${x.bad?' bad':x.dup.length?' dup':''}" data-a="hiTog" data-x="${id}"><b>${pnm(id)}</b><span dir="auto">${esc(x.f)}</span><em>${x.bad?'غلط':x.dup.length?'مكرر':'صح'}</em></button>`).join('')||'<p class="small">محد كتب.</p>'}</div>${q?`<div class="hans">أمثلة: ${tx(q[2],q[3])}</div>`:''}<button class="btn xl" data-a="hiRv">اكشف الأجوبة</button>`}
 else if(HI.ph==='rv')h+=`${hiQ(b.L[HI.k],HI.p)}${hiCard(HI.rv[HI.rs],pnm,HI.rs,HI.rv.length)}<div class="lrow"><button class="btn" data-a="hiNx">التالي</button><button class="btn ghost" data-a="hiSk">تخطّى للترتيب</button></div>`;
 else h+=`<h3 class="res c">الترتيب</h3>${lbHtml(lbRowsFor(HI.rp))}<button class="btn xl" data-a="hiNext">الدور على ${tn(nx(S.turn))}</button>`;
-setV(h)+'</div>'};
+setV(h+'</div>')};
 const hnb=(r,c)=>(r%2?[[0,-1],[0,1],[-1,0],[-1,1],[1,0],[1,1]]:[[0,-1],[0,1],[-1,-1],[-1,0],[1,-1],[1,0]]).map(([a,b])=>[r+a,c+b]).filter(([a,b])=>a>=0&&a<5&&b>=0&&b<5);
 function hrWon(t){const c=S.hb.c,seen=new Set(),st=[];for(let i=0;i<5;i++){const k=t===0?i*5:i;if(c[k]===t){st.push(k);seen.add(k)}}while(st.length){const k=st.pop(),r=Math.floor(k/5),cc=k%5;if(t===0?cc===4:r===4)return true;for(const[a,b]of hnb(r,cc)){const j=a*5+b;if(!seen.has(j)&&c[j]===t){seen.add(j);st.push(j)}}}return false}
 R.hr=()=>{if(!S.hb)hrNew();if(hrMode()==='p'){R.hri();return}const b=S.hb,win=hrWon(0)?0:hrWon(1)?1:-1;let h=back('الحروف',EN.g.hr);
@@ -593,14 +594,14 @@ function dlSug(){const box=$('ds'),inp=$('dq');if(!box||!inp)return;const c=DLM[
 R.dl=()=>{let h=back('خمّن مين',EN.g.dl);if(!DLD.length){setV(h);return}const c=DLM[Q.cat];if(Q.sec<0)dlNew();const sec=c.it[Q.sec];if(!Q.done&&LVH.on()){if(!Q.gp||!lvPlayers().some(([id,p])=>id===Q.gp&&p.side===S.turn))Q.gp=turnPlayer('dl')}else if(!LVH.on())Q.gp='';
 h+=`<div class="chips" style="margin-bottom:14px">${DLD.map(x=>`<button class="chip${Q.cat===x.id?' on':''}" data-a="dlC" data-x="${x.id}">${tw(x.n)}</button>`).join('')}</div><div class="pan">`;
 if(Q.done)h+=`<div class="c"><p class="small">${Q.give?'الجواب كان':`${tn(Q.win)} عرفوه من ${((n)=>n===1?'أول تخمين':n===2?'تخمينين':n<=10?n+' تخمينات':n+' تخمين')(Q.g.length)}`}</p><div class="word sm">${sec[0]}</div><p class="small" dir="ltr">${sec[1]}</p>${Q.give?'':`<div class="plus lz">${pts(Q.pts)}</div>`}</div><button class="btn xl" data-a="dlNew">جولة جديدة</button>`;
-else h+=`<p class="lead">خمّنوا ${c.who} السري. كل تخمين يطلع له تلميحات ملونة، والفريقين يتناوبون. اللي يعرفه ياخذ 500 نقطة، وتنقص 40 مع كل تخمين لين 100.</p>
+else h+=`<p class="lead">خمّنوا ${c.wh||c.who+' السري'}. كل تخمين يطلع له تلميحات ملونة، والفريقين يتناوبون. اللي يعرفه ياخذ 500 نقطة، وتنقص 40 مع كل تخمين لين 100.</p>
 <div class="legend"><span><i style="background:#14965a"></i>صح</span><span><i style="background:#d98000"></i>قريب</span><span><i style="background:#c8323a"></i>غلط</span><span>▲ الجواب أكبر أو أحدث</span><span>▼ الجواب أصغر أو أقدم</span></div>
 <div class="who ${cls(S.turn)}">الدور على <b>${tn(S.turn)}</b> يخمّن${Q.gp===AP?` · دورك يا <b>${pnm(AP)}</b> تكتب`:Q.gp?` · <b>${pnm(Q.gp)}</b> يكتب من جواله`:''}</div>
 ${Q.gp&&Q.gp!==AP?`<p class="lead c" style="margin:auto">ننتظر <b>${pnm(Q.gp)}</b> يكتب تخمينه من جواله…</p><div class="row"><button class="btn ghost sm" data-a="dlAll">${Q.all?'خبّوا القائمة':'شوفوا كل الأسماء'}</button><button class="btn ghost sm" data-a="dlGive">استسلموا</button></div>${Q.all?`<div class="sugs">${c.it.map((x,i)=>Q.g.some(g=>g[0]===i)?'':`<span class="sug">${x[0]}</span>`).join('')}</div>`:''}`:`<input id="dq" class="dq" placeholder="اكتبوا الاسم بالعربي أو الإنجليزي" autocomplete="off" aria-label="اسم التخمين"><div id="ds" class="sugs"></div>
 <div class="row"><button class="btn ghost sm" data-a="dlAll">${Q.all?'خبّوا القائمة':'شوفوا كل الأسماء'}</button><button class="btn ghost sm" data-a="dlGive">استسلموا</button></div>
 ${Q.all?`<div class="sugs">${c.it.map((x,i)=>Q.g.some(g=>g[0]===i)?'':`<button class="sug" data-a="dlG" data-x="${i}">${x[0]}</button>`).join('')}</div>`:''}`}`;
 if(Q.g.length)h+=`<div class="gl" style="--n:${c.cols.length}"><div class="dh">${c.cols.map(x=>`<span>${tw(x[0])}</span>`).join('')}</div>${Q.g.map(([i,t])=>{const it=c.it[i];return `<div><p class="gn"><i class="dot ${cls(t)}"></i>${it[0]} <small dir="ltr">${it[1]}</small></p><div class="dcs">${c.cols.map((col,j)=>dlCell(col,it[2+j],sec[2+j])).join('')}</div></div>`}).join('')}</div>`;
-setV(h)+'</div>'};
+setV(h+'</div>')};
 A.dlC=x=>{if(!DLM[x])return;Q.cat=x;dlNew();R.dl()};
 A.dlNew=()=>{dlNew();R.dl()};
 A.dlG=(x,fromPhone)=>{if(Q.done)return;if(Q.gp&&Q.gp!==AP&&!fromPhone&&LVH.on())return;const i=+x;if(Q.g.some(g=>g[0]===i))return;Q.g.unshift([i,S.turn]);if(i===Q.sec){Q.done=true;Q.win=S.turn;Q.pts=Math.max(100,500-40*(Q.g.length-1));ding();add(S.turn,Q.pts);if(Q.gp&&S.pl[Q.gp]){S.pp[Q.gp]=(S.pp[Q.gp]||0)+Q.pts;save()}}else{beep(300,.12);S.turn=nx(S.turn);Q.gp='';save();drawScore()}R.dl();const d=$('dq');if(d&&matchMedia('(pointer:fine)').matches)d.focus()};
@@ -711,7 +712,7 @@ h+=`<p class="small">${tx('الحروف','Letters')}</p><div class="word">${lt}<
 else if(d.k==='k'){const[ci,qi]=rdN(d.s,[2,2]),c=KL[ci],q=c&&c.q[qi];if(!q)throw 0;
 h+=`<p class="small">${tx('كلك','Kalak')} · ${tx(c.n,c.e)}</p><h3 class="q">${tx(q[0],q[3])}</h3><p class="small">${tx('فكّروا بجواب كذب يقنع الفريق الثاني، واكتبوه على الجهاز الرئيسي لما يجي دوركم.','Think of a convincing fake answer, then type it on the main device when it is your turn.')}</p>`}
 else throw 0}catch(e){h+=`<p class="lead" style="margin:auto">${tx('هالكود قديم أو ناقص. امسحوا الكود اللي على الشاشة مرة ثانية.','This code is old or incomplete. Scan the code on the main screen again.')}</p>`}
-setV(h)+'</div>'};
+setV(h+'</div>')};
 A.pvShow=()=>{PV.show=!PV.show;R.pv()};
 A.pvNext=x=>{if(x==='1')PV.ok++;PV.i++;R.pv()};
 function route(){if(location.hash==='#selftest'){if(LV.role!=='admin')stopTimer();R.st();return true}if(location.hash==='#log'){R.log();return true}const t=PT();if(t){stopTimer();if(t!==PV.t){PV.t=t;PV.i=0;PV.show=false;PV.ok=0}view='pv';R.pv();return true}if(view==='pv'||view==='st'||view==='log'){if(LV.role==='admin'){document.body.classList.remove('pl');drawScore();go('home')}else if(LV.role==='player')R.pl();else{document.body.classList.remove('pl');boot()}}return false}
