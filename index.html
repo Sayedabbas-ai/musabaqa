@@ -19,6 +19,7 @@ button{cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:10px 1
 button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .band{padding:clamp(14px,3vw,30px) max(4vw,16px)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:560px){.gl[style*="--n:6"] .dh,.gl[style*="--n:6"] .dcs{gap:3px}.gl[style*="--n:6"] .dc{padding-inline:1px;font-size:11px}.gl[style*="--n:6"] .dc span{overflow-wrap:normal;word-break:normal}[dir=ltr] .gl[style*="--n:6"] .dc{font-size:10px;letter-spacing:-.2px}}
 </style>
 </head>
 <body>
@@ -313,7 +314,7 @@ body.tv .tvtop h2{color:var(--p)}
 <script src="more.js?v=20261228b"></script>
 <script src="kalak.js?v=20261228b"></script>
 <script src="dle.js?v=20261228b"></script>
-<script src="fam.js?v=20270102a"></script>
+<script src="fam.js?v=20270102c"></script>
 <script src="khq.js?v=20270101a"></script>
 <script src="khfam.js?v=20270102a"></script>
 <script src="i18n.js?v=20270102a"></script>
@@ -1294,8 +1295,8 @@ const I18N=window.I18N||{},I18R=window.I18R||[],AR_RE=/[\u0600-\u06FF]/;
 function trS(t){let e=I18N[t];if(e!=null)return e;for(const [re,r] of I18R){const m=t.match(re);if(m)return typeof r==='function'?r(m):t.replace(re,r)}return null}
 function trNode(n){const v=n.nodeValue;if(!v||!AR_RE.test(v))return;const p=n.parentNode;if(p&&p.closest&&p.closest('[data-ar],script,style,textarea,.gn,.sug,.hichk span,.roomc'))return;const t=v.trim(),e=trS(t);if(e!=null&&e!==t)n.nodeValue=v.replace(t,e);else if(window.__arMiss)window.__arMiss.add(t)}
 function trTree(r){if(S.lang!=='en'||!r)return;if(r.nodeType===3){trNode(r);return}if(r.nodeType!==1)return;const w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode()))trNode(n);const ph=e=>{for(const a of ['placeholder','aria-label','title']){const v=e.getAttribute&&e.getAttribute(a);if(v&&AR_RE.test(v)){const x=trS(v.trim());if(x)e.setAttribute(a,x)}}};ph(r);r.querySelectorAll('[placeholder],[aria-label],[title]').forEach(ph)}
-const I18O=new MutationObserver(ms=>{if(S.lang!=='en')return;for(const m of ms){if(m.type==='characterData')trNode(m.target);else m.addedNodes.forEach(trTree)}});
-I18O.observe(document.body,{subtree:true,childList:true,characterData:true});
+const I18O=new MutationObserver(ms=>{if(S.lang!=='en')return;for(const m of ms){if(m.type==='characterData')trNode(m.target);else if(m.type==='attributes'){const v=m.target.getAttribute(m.attributeName);if(v&&AR_RE.test(v)){const x=trS(v.trim());if(x)m.target.setAttribute(m.attributeName,x)}}else m.addedNodes.forEach(trTree)}});
+I18O.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['placeholder','aria-label','title']});
 function langDir(){const en=S.lang==='en';document.documentElement.dir=en?'ltr':'rtl';document.documentElement.lang=en?'en':'ar';document.body.classList.toggle('en',en);if(en)trTree(document.body)}
 A.lang=()=>{const i=LANGS.findIndex(l=>l[0]===S.lang);S.lang=LANGS[(i+1)%LANGS.length][0];save();langDir();R[view]();drawScore()};
 A.win=()=>go('win');
